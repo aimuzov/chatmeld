@@ -306,7 +306,9 @@ class InstagramRuntime:
                    'status': status if type(status) is int and 100 <= status <= 599 else None})
 
     def _initialize(self, method, params):
-        if method == 'connect' and not isinstance(params.get('settings'), dict):
+        settings = params.get('settings')
+        has_saved_session = isinstance(settings, dict)
+        if method == 'connect' and not has_saved_session:
             raise BridgeError('AUTH_REQUIRED')
         if self.client is not None:
             raise BridgeError('PROVIDER_ERROR')
@@ -322,8 +324,8 @@ class InstagramRuntime:
         code = None
         self.authenticating = method == 'login'
         try:
-            if isinstance(params.get('settings'), dict):
-                self.client.set_settings(params['settings'])
+            if has_saved_session:
+                self.client.set_settings(settings)
             if method == 'login':
                 password = self._rpc({'event': 'challenge', 'kind': 'password',
                                       'prompt': 'Enter your Instagram password'}, 165)
@@ -331,10 +333,10 @@ class InstagramRuntime:
                     raise BridgeError('AUTH_REQUIRED')
                 for attempt in range(4):
                     try:
-                        if code is None:
-                            self.client.login(username, password)
-                        else:
-                            self.client.login(username, password, verification_code=code)
+                        # Clear saved authorization once; a two-factor retry continues this login.
+                        self.client.login(username, password,
+                                          relogin=has_saved_session and attempt == 0,
+                                          verification_code=code or '')
                         break
                     except Exception as error:
                         if type(error).__name__ != 'TwoFactorRequired' or attempt == 3:

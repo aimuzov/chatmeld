@@ -41,7 +41,7 @@ jobs:
         if: steps.verified.outputs.reused != 'true'
       - run: npm ci
         if: steps.verified.outputs.reused != 'true'
-      - run: python -m pip install maxapi-python==2.5.0 instagrapi==3.2.2
+      - run: python -m pip install maxapi-python==2.5.0 instagrapi==3.2.22
         if: steps.verified.outputs.reused != 'true'
       - run: npm exec playwright install --with-deps chromium
         if: steps.verified.outputs.reused != 'true'

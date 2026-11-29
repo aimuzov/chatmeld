@@ -41,13 +41,14 @@ class FakeClient:
     def get_settings(self):
         return self.settings
 
-    def login(self, username, password, verification_code=''):
-        self.calls.append(('login', username, password, verification_code))
+    def login(self, username, password, relogin=False, verification_code=''):
+        self.calls.append(('login', username, password, relogin, verification_code))
         self.password = password
         if self.two_factor and verification_code != '123456':
             raise TwoFactorRequired('secret')
         if self.challenge:
             self.challenge_code_handler(username, 1)
+        self.settings = {'cookies': {'ds_user_id': '1', 'sessionid': 'fresh-session'}}
         return True
 
     def account_info(self):
@@ -131,12 +132,38 @@ class RuntimeTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn('secret', str(error.exception))
         self.assertFalse(any((r['event'] == 'session' for r in self.requests)))
 
+    async def test_reauthorization_does_not_overwrite_stored_session_on_direct_403(self):
+        class ClientForbiddenError(Exception):
+            response = O(status_code=403)
+
+        def forbidden(**kwargs):
+            self.assertEqual(self.client.get_settings()['cookies']['sessionid'], 'fresh-session')
+            raise ClientForbiddenError('secret')
+
+        old_settings = self.params['settings']
+        with patch.object(self.client, 'direct_threads_chunk', side_effect=forbidden):
+            with self.assertRaises(BridgeError) as error:
+                await self.runtime.command('login', self.params)
+        self.assertEqual(error.exception.code, 'DIRECT_FAILED')
+        self.assertEqual(self.client.calls, [('login', 'me', 'password-secret', True, '')])
+        self.assertEqual(old_settings, {'cookies': {'ds_user_id': '1'}})
+        self.assertFalse(any(r['event'] == 'session' for r in self.requests))
+        self.assertFalse(self.runtime.connected)
+        self.assertEqual(self.events, [{'event': 'diagnostic', 'stage': 'DIRECT_FAILED',
+                                        'reason': 'ClientForbiddenError', 'status': 403}])
+
     async def test_login_2fa_challenge_password_cleared(self):
         self.client.two_factor = self.client.challenge = True
         await self.runtime.command('login', self.params)
         self.assertEqual([r['kind'] for r in self.requests if r['event'] == 'challenge'], ['password', 'code', 'code'])
         self.assertIsNone(self.client.password)
-        self.assertNotIn('password-secret', str([r for r in self.requests if r['event'] == 'session']))
+        self.assertEqual(self.client.calls[:2], [
+            ('login', 'me', 'password-secret', True, ''),
+            ('login', 'me', 'password-secret', False, '123456'),
+        ])
+        self.assertEqual(self.requests[-1], {
+            'event': 'session', 'settings': {'cookies': {'ds_user_id': '1', 'sessionid': 'fresh-session'}},
+        })
 
     async def test_two_factor_bounded(self):
         self.client.two_factor = True
