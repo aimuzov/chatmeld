@@ -42,7 +42,7 @@ Every provider requires `accountId: string` and `storage: SessionStorage`. Your 
 | `"max"`       | `pythonCommand?: string` interpreter path             | Python >=3.12, `maxapi-python==2.5.0` |
 | `"whatsapp"`  | None                                                  | Node.js                               |
 | `"vk"`        | None                                                  | Playwright Chromium                   |
-| `"instagram"` | `username: string`, `pythonCommand?: string`          | Python >=3.12, `instagrapi==3.2.2`    |
+| `"instagram"` | `username: string`, `pythonCommand?: string`          | Python >=3.12, `instagrapi==3.2.22`   |
 
 For VK, install Chromium on the application server:
 
@@ -277,9 +277,9 @@ Set `CHATMELD_TELEGRAM_SOCKS` to a SOCKS5 URL with an explicit port for Telegram
 
 ## Instagram
 
-Install Python >=3.12 with `instagrapi==3.2.2` and pass that interpreter as `pythonCommand`. In the repository, `npm run setup:instagram` creates the environment with the optional Instagram dependency.
+Install Python >=3.12 with `instagrapi==3.2.22` and pass that interpreter as `pythonCommand`. In the repository, `npm run setup:instagram` creates the environment with the optional Instagram dependency.
 
-Username is an Instagram handle without `@`. Use user-scoped `storage` from your application. Password and optional verification codes go through the existing `authorize()` / `respondToChallenge()` flow. QR login is not implemented for Instagram. Passwords are not saved in the session.
+Username is an Instagram handle without `@`. Use user-scoped `storage` from your application. Password and optional verification codes go through the existing `authorize()` / `respondToChallenge()` flow. QR login is not implemented for Instagram. Passwords are not saved in the session. Explicit authorization starts a new login and saves its session after Direct opens successfully.
 
 ```ts
 const instagram = createAdapter({

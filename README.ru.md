@@ -42,7 +42,7 @@ npm install -E @aimuzov/chatmeld
 | `"max"`       | `pythonCommand?: string` -- путь к интерпретатору          | Python >=3.12, `maxapi-python==2.5.0` |
 | `"whatsapp"`  | Нет                                                        | Node.js                               |
 | `"vk"`        | Нет                                                        | Chromium из Playwright                |
-| `"instagram"` | `username: string`, `pythonCommand?: string`               | Python >=3.12, `instagrapi==3.2.2`    |
+| `"instagram"` | `username: string`, `pythonCommand?: string`               | Python >=3.12, `instagrapi==3.2.22`   |
 
 Для VK установите Chromium на сервере приложения:
 
@@ -275,9 +275,9 @@ for (const message of recent) {
 
 ## Instagram
 
-Установите Python >=3.12 с `instagrapi==3.2.2` и передайте путь интерпретатора в `pythonCommand`. В репозитории `npm run setup:instagram` создаёт окружение с дополнительной зависимостью Instagram.
+Установите Python >=3.12 с `instagrapi==3.2.22` и передайте путь интерпретатора в `pythonCommand`. В репозитории `npm run setup:instagram` создаёт окружение с дополнительной зависимостью Instagram.
 
-Username задаётся без `@`. Передайте `storage` своего пользователя. Пароль и коды подтверждения проходят через существующие `authorize()` / `respondToChallenge()`. QR-вход для Instagram не реализован. Пароль не сохраняется в сессии.
+Username задаётся без `@`. Передайте `storage` своего пользователя. Пароль и коды подтверждения проходят через существующие `authorize()` / `respondToChallenge()`. QR-вход для Instagram не реализован. Пароль не сохраняется в сессии. Повторная авторизация выполняет новый вход и сохраняет сессию после успешного открытия Direct.
 
 ```ts
 const instagram = createAdapter({
