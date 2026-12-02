@@ -54,6 +54,21 @@ async function launchSession(
   }
 }
 
+async function needsHumanVerification(page: Page): Promise<boolean> {
+  return (
+    isVkHost(new URL(page.url()).hostname) &&
+    (await page.title()).trim() === "Проверяем, что вы не робот" &&
+    (await page.getByText("Продолжить", { exact: true }).first().isVisible())
+  );
+}
+
+function verificationError(): AdapterError {
+  return new AdapterError(
+    "AUTH_REQUIRED",
+    "ВК запросил проверку «Я не робот» в серверном браузере. Вход по QR сейчас недоступен. Повторите подключение позже.",
+  );
+}
+
 async function qrOnPage(page: Page): Promise<string | undefined> {
   for (const frame of page.frames()) {
     let url: URL;
@@ -262,19 +277,8 @@ export async function loginWithVkQr(options: {
           throw error;
         }
       }
-      if (
-        !lastQr &&
-        isVkHost(new URL(page.url()).hostname) &&
-        (await page.title()).trim() === "Проверяем, что вы не робот" &&
-        (await page
-          .getByText("Продолжить", { exact: true })
-          .first()
-          .isVisible())
-      )
-        throw new AdapterError(
-          "AUTH_REQUIRED",
-          "ВК запросил проверку «Я не робот» на сервере. Получить QR-код для входа сейчас невозможно.",
-        );
+      if (!lastQr && (await needsHumanVerification(page)))
+        throw verificationError();
 
       const qr = await qrOnPage(page);
       if (qr && qr !== lastQr) {
@@ -310,7 +314,9 @@ export async function loginWithVkQr(options: {
 export async function restoreVkSession(options: {
   state: VkBrowserState;
   previousToken: string;
-  onFailure?: (reason: "left_vk" | "timeout" | "login_qr") => void;
+  onFailure?: (
+    reason: "left_vk" | "timeout" | "login_qr" | "human_verification",
+  ) => void;
   validate: (token: string, signal: AbortSignal) => Promise<boolean>;
   signal: AbortSignal;
   launch?: (state: VkBrowserState) => Promise<BrowserSession>;
@@ -361,6 +367,10 @@ export async function restoreVkSession(options: {
           signal.throwIfAborted();
           return { token, state: await captureState(context) };
         }
+      }
+      if (await needsHumanVerification(page)) {
+        options.onFailure?.("human_verification");
+        throw verificationError();
       }
       if (await qrOnPage(page)) {
         signal.throwIfAborted();

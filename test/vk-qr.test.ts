@@ -399,6 +399,32 @@ test(
   },
 );
 
+test("VK restore stops when VK requires human verification", async () => {
+  const fixture = await browserFixture(false);
+  const reasons: string[] = [];
+
+  await fixture.context.route("https://vk.ru/im", (route) =>
+    route.fulfill({
+      contentType: "text/html; charset=utf-8",
+      body: "<title>Проверяем, что вы не робот</title><button>Продолжить</button>",
+    }),
+  );
+  await assert.rejects(
+    restoreVkSession({
+      state: { cookies: [], origins: [] },
+      previousToken: "old",
+      validate: async () => false,
+      signal: new AbortController().signal,
+      timeout: 5000,
+      launch: async () => fixture,
+      onFailure: (reason) => reasons.push(reason),
+    }),
+    { code: "AUTH_REQUIRED", message: /Я не робот/ },
+  );
+  assert.deepEqual(reasons, ["human_verification"]);
+  assert.equal(fixture.browser.isConnected(), false);
+});
+
 test("VK restore timeout keeps the saved session eligible for retry", async () => {
   const fixture = await browserFixture(false);
   const reasons: string[] = [];
