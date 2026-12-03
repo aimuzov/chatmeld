@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.3.1](https://github.com/aimuzov/chatmeld/compare/v0.3.0...v0.3.1) (2026-12-03)
+
+
+### Bug Fixes
+
+* capture MAX socket diagnostics before session setup ([0f73e1c](https://github.com/aimuzov/chatmeld/commit/0f73e1cb810237c26c7385b1729d8b80cf4c0ce2))
+* restore WhatsApp connectivity and diagnose MAX disconnects ([2aaeb2d](https://github.com/aimuzov/chatmeld/commit/2aaeb2d1a5523cc268397826834b7c414e08ed26))
+
 ## [0.3.0](https://github.com/aimuzov/chatmeld/compare/v0.2.0...v0.3.0) (2026-12-03)
 
 
