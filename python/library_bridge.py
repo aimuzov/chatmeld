@@ -58,6 +58,7 @@ class Bridge:
         self.closing = False
         self.listening = False
         self.monitor = None
+        self.websocket = None
 
     async def show_qr(self, qr_url):
         self.emit({"event": "qr", "url": qr_url})
@@ -96,7 +97,7 @@ class Bridge:
                 if result is not None:
                     self.emit({"event": "message", "message": result})
             except Exception:
-                self.emit({"event": "fatal"})
+                self.emit({"event": "fatal", "reason": "message_processing"})
 
         @self.client.on_message_read()
         async def read(event, client):
@@ -108,21 +109,31 @@ class Bridge:
                 self.emit({"event": "receipt", "receipt": receipt})
 
         @self.client.on_disconnect()
-        async def disconnected(*args, **kwargs):
+        async def disconnected(exception, reconnect, delay):
             if not self.closing:
-                self.emit({"event": "fatal"})
+                self.connection_lost(getattr(getattr(exception, "rcvd", None), "code", None))
 
         self.listening = True
         await self.client.connect()
         if self.client.me is None:
             raise RuntimeError("MAX profile unavailable")
+        # pymax clears transport.ws on close; keep the socket to read its final code.
+        self.websocket = self.client._connection.transport.ws
         self.monitor = asyncio.create_task(self.watch_connection())
+
+    def connection_lost(self, code=None):
+        if code is None and self.websocket is not None:
+            code = self.websocket.close_code
+        event = {"event": "fatal", "reason": "connection_lost"}
+        if isinstance(code, int) and 1000 <= code <= 4999:
+            event["status"] = code
+        self.emit(event)
 
     async def watch_connection(self):
         while not self.closing:
             await asyncio.sleep(1)
             if not self.client.is_connected:
-                self.emit({"event": "fatal"})
+                self.connection_lost()
                 return
 
     async def command(self, method, params):
@@ -306,5 +317,5 @@ if __name__ == "__main__":
     except (KeyboardInterrupt, asyncio.CancelledError):
         pass
     except Exception:
-        emit({"event": "fatal"})
+        emit({"event": "fatal", "reason": "worker_failure"})
         sys.exit(1)

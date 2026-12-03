@@ -3,7 +3,7 @@ import { channel } from "node:diagnostics_channel";
 export const providerFailures = channel("chatmeld.provider.failure");
 
 export function providerFailure(
-  provider: "instagram" | "vk" | "whatsapp",
+  provider: "instagram" | "max" | "vk" | "whatsapp",
   accountId: string,
   stage: string,
   reason: string,

@@ -4,6 +4,7 @@ import select
 import subprocess
 import sys
 import tempfile
+from types import SimpleNamespace
 from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
@@ -51,13 +52,14 @@ class BridgeTests(unittest.IsolatedAsyncioTestCase):
         class Client:
             def __init__(self, **kwargs):
                 self.config = kwargs
+                self._connection = SimpleNamespace(transport=SimpleNamespace(ws=SimpleNamespace(close_code=None)))
                 self.me = object()
                 self.is_connected = True
                 self.connect = AsyncMock()
                 self.close = AsyncMock()
 
             def on_message(self):
-                return lambda fn: fn
+                return lambda fn: setattr(self, "message", fn)
 
             def on_message_read(self):
                 return lambda fn: fn
@@ -65,7 +67,8 @@ class BridgeTests(unittest.IsolatedAsyncioTestCase):
             def on_disconnect(self):
                 return lambda fn: fn
 
-        bridge = Bridge(StorageRpc(lambda event: None), lambda event: None)
+        events = []
+        bridge = Bridge(StorageRpc(lambda event: None), events.append)
         bridge.store.load_session = AsyncMock(return_value=object())
         with patch("library_bridge.WebClient", Client):
             await bridge.command("connect", {"accountId": "one"})
@@ -75,6 +78,13 @@ class BridgeTests(unittest.IsolatedAsyncioTestCase):
             self.assertNotIn("sessionFile", config)
             self.assertIsInstance(config["auth_flow"], SessionRequired)
             self.assertTrue(bridge.listening)
+            await bridge.client.message(None, bridge.client)
+            self.assertEqual(events.pop(), {"event": "fatal", "reason": "message_processing"})
+            bridge.client._connection.transport.ws.close_code = 1006
+            bridge.client._connection.transport.ws = None
+            bridge.client.is_connected = False
+            await bridge.monitor
+            self.assertEqual(events.pop(), {"event": "fatal", "reason": "connection_lost", "status": 1006})
             await bridge.close()
 
     async def test_missing_session_fails_before_constructing_network_client(self):

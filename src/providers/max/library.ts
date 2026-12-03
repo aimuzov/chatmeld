@@ -1,6 +1,7 @@
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { AdapterError, cancelled } from "../../library/errors.js";
+import { providerFailure } from "../../library/diagnostics.js";
 import { downloadAvatar } from "../../library/avatar.js";
 import {
   decodeMediaReference,
@@ -215,8 +216,29 @@ class MaxDriver implements ProviderDriver {
       this.context?.onReceipt?.(value.receipt as MessageReceipt);
     } else if (value.event === "message") {
       this.context?.onMessage(this.mapMessage(value.message as BridgeMessage));
-    } else if (value.event === "fatal")
+    } else if (value.event === "fatal") {
+      const reason =
+        value.reason === "message_processing" ||
+        value.reason === "connection_lost"
+          ? value.reason
+          : "worker_failure";
+      const code = value.status;
+
+      providerFailure(
+        "max",
+        this.options.accountId,
+        "bridge",
+        reason,
+        reason === "connection_lost" &&
+          typeof code === "number" &&
+          Number.isInteger(code) &&
+          code >= 1000 &&
+          code <= 4999
+          ? code
+          : undefined,
+      );
       this.fail(new Error("MAX connection failed"));
+    }
   }
 
   private mapMessage(message: BridgeMessage): Message {

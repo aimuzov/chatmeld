@@ -4,6 +4,7 @@ import { mkdtemp, writeFile, chmod, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createMaxDriver } from "../src/providers/max/library.js";
+import { providerFailures } from "../src/library/diagnostics.js";
 import type { DriverContext } from "../src/library/types.js";
 
 async function fixture() {
@@ -16,6 +17,7 @@ const {createInterface}=require('node:readline');
 let command;
 createInterface({input:process.stdin}).on('line', line=>{
  const r=JSON.parse(line);
+ if(r.method==='connect' && r.params.accountId==='diagnostic') {console.log(JSON.stringify({event:'fatal',reason:'connection_lost',status:1006,detail:'private'}));return;}
  if(r.method==='connect' && r.params.accountId==='missing') {process.stdout.write(JSON.stringify({id:r.id,error:'MAX authorization required',code:'AUTH_REQUIRED'})+'\\n');return;}
  if(r.method==='login'||r.method==='connect') {command=r;process.stdout.write(JSON.stringify({event:'storage',requestId:1,method:'writeBatch',changes:[{type:'set',key:'max/session/v1',value:Buffer.from(r.params.accountId).toString('base64')} ]})+'\\n');}
  if(r.method==='storageResult') process.stdout.write(JSON.stringify({id:command.id,...(r.error?{error:'MAX storage failed'}:{result:{ok:true}})})+'\\n');
@@ -181,6 +183,35 @@ test("MAX preserves AUTH_REQUIRED from worker RPC", async () => {
       code: "AUTH_REQUIRED",
     });
   } finally {
+    await driver.disconnect();
+    await fake.close();
+  }
+});
+
+test("MAX publishes a bounded disconnect diagnostic before failing", async () => {
+  const fake = await fixture();
+  const driver = createMaxDriver({
+    accountId: "diagnostic",
+    pythonCommand: fake.executable,
+  });
+  const events: unknown[] = [];
+  const receive = (event: unknown) => {
+    events.push(event);
+  };
+  providerFailures.subscribe(receive);
+  try {
+    await assert.rejects(driver.connect(context(async () => {})));
+    assert.deepEqual(events, [
+      {
+        provider: "max",
+        accountId: "diagnostic",
+        stage: "bridge",
+        reason: "connection_lost",
+        status: 1006,
+      },
+    ]);
+  } finally {
+    providerFailures.unsubscribe(receive);
     await driver.disconnect();
     await fake.close();
   }
