@@ -410,11 +410,8 @@ class InstagramDriver implements ProviderDriver {
       }),
     } as unknown as Message;
   }
-  async sendMedia(
-    chatId: string,
-    media: MediaInput,
-  ): Promise<{ externalId: string }> {
-    return this.request(
+  async sendMedia(chatId: string, media: MediaInput) {
+    const result = await this.request<{ externalId: string }>(
       "sendMedia",
       {
         chatId,
@@ -426,6 +423,22 @@ class InstagramDriver implements ProviderDriver {
       },
       120_000,
     );
+    const messageId = result.externalId.slice(chatId.length + 1);
+    return {
+      ...result,
+      attachments: [
+        {
+          kind: media.kind,
+          mimeType: media.mimeType,
+          fileName: mediaFileName(media),
+          reference: encodeMediaReference("instagram", this.options.accountId, {
+            chatId,
+            messageId,
+            index: 0,
+          }),
+        },
+      ],
+    };
   }
   async downloadMedia(reference: string): Promise<MediaFile> {
     const payload = decodeMediaReference(
@@ -433,12 +446,26 @@ class InstagramDriver implements ProviderDriver {
       "instagram",
       this.options.accountId,
     );
+    const hosts = ["cdninstagram.com", "fbcdn.net"];
+    if (
+      typeof payload.url === "string" &&
+      typeof payload.mimeType === "string"
+    ) {
+      try {
+        return await downloadMediaUrl(payload.url, hosts, {
+          signal: this.context?.signal,
+          mimeType: payload.mimeType,
+        });
+      } catch {
+        // Signed CDN URLs expire. Resolve the attachment again from its thread.
+      }
+    }
     const file = await this.request<{
       url: string;
       mimeType?: string;
       fileName?: string;
     }>("downloadMedia", { payload }, 120_000);
-    return downloadMediaUrl(file.url, ["cdninstagram.com", "fbcdn.net"], {
+    return downloadMediaUrl(file.url, hosts, {
       signal: this.context?.signal,
       mimeType: file.mimeType,
       fileName: file.fileName,

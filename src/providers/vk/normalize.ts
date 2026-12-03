@@ -109,7 +109,7 @@ export function normalizeAttachments(
               ? "video"
               : "photo"
           : attachment.type;
-    const downloadable = ["photo", "video", "audio"].includes(kind);
+    const downloadable = ["photo", "video", "audio", "doc"].includes(kind);
     const fileName =
       attachment.type === "doc"
         ? (attachment.doc?.title ?? attachment.title)

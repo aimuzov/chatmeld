@@ -59,23 +59,23 @@ createInterface({input:process.stdin}).on('line',line=>{
   };
 }
 
-test("MAX uploads three media kinds as base64 without temporary files", async () => {
+test("MAX uploads documents and media as base64 without temporary files", async () => {
   const fake = await fixture();
   try {
     for (const [kind, mimeType, fileName] of [
       ["photo", "image/jpeg", "photo.jpg"],
       ["video", "video/mp4", "video.mp4"],
       ["audio", "audio/mpeg", "audio.mp3"],
+      ["file", "application/pdf", "report.pdf"],
     ] as const) {
-      assert.deepEqual(
-        await fake.driver.sendMedia!("-42", {
-          kind,
-          data: new Uint8Array([1, 2, 3]),
-          mimeType,
-          fileName,
-        }),
-        { externalId: `-42:${kind}:AQID:${fileName}` },
-      );
+      const sent = await fake.driver.sendMedia!("-42", {
+        kind,
+        data: new Uint8Array([1, 2, 3]),
+        mimeType,
+        fileName,
+      });
+      assert.equal(sent.externalId, `-42:${kind}:AQID:${fileName}`);
+      assert.ok(sent.attachments?.[0]?.reference);
     }
   } finally {
     await fake.close();

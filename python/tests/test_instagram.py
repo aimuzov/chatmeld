@@ -424,7 +424,8 @@ class RuntimeSafetyTests(unittest.IsolatedAsyncioTestCase):
             attachment = result['attachments'][0]
             self.assertEqual(attachment['kind'], kind)
             self.assertEqual(attachment['mimeType'], mime)
-            self.assertEqual(attachment['referencePayload'], {'chatId': CHAT, 'messageId': MID, 'index': 0})
+            self.assertEqual(attachment['referencePayload'], {'chatId': CHAT, 'messageId': MID, 'index': 0,
+                'url': next(value for key,value in fields.items() if key.endswith('_url')), 'mimeType': mime})
             downloaded = await self.runtime.command('downloadMedia', {'payload': attachment['referencePayload']})
             self.assertEqual(downloaded['mimeType'], mime)
             self.assertEqual(downloaded['url'], next(value for key,value in fields.items() if key.endswith('_url')))

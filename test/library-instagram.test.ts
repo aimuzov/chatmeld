@@ -6,7 +6,10 @@ import { tmpdir } from "node:os";
 import { createAdapter, MemorySessionStorage } from "../src/index.js";
 import { createInstagramDriver } from "../src/providers/instagram/library.js";
 import { readStored } from "../src/library/storage.js";
-import { decodeMediaReference } from "../src/library/media.js";
+import {
+  decodeMediaReference,
+  encodeMediaReference,
+} from "../src/library/media.js";
 import type { DriverContext } from "../src/library/types.js";
 
 async function fixture() {
@@ -229,12 +232,12 @@ test("Instagram Node RPC sends bytes and exposes durable media references", asyn
     pythonCommand: fake.executable,
   });
   const bytes = new Uint8Array([0xff, 0xd8, 0xff]);
-  t.mock.method(
-    globalThis,
-    "fetch",
-    async () =>
-      new Response(bytes, { headers: { "content-type": "image/jpeg" } }),
-  );
+  const urls: string[] = [];
+  t.mock.method(globalThis, "fetch", async (url: URL) => {
+    urls.push(url.href);
+    if (url.pathname === "/expired") return new Response(null, { status: 410 });
+    return new Response(bytes, { headers: { "content-type": "image/jpeg" } });
+  });
   try {
     await driver.authorize(context());
     const sent = await driver.sendMedia!("43", {
@@ -254,6 +257,24 @@ test("Instagram Node RPC sends bytes and exposes durable media references", asyn
       (await driver.downloadMedia!(attachment.reference!)).data,
       bytes,
     );
+    for (const path of ["fresh", "expired"]) {
+      urls.length = 0;
+      const url = "https://scontent.cdninstagram.com/" + path;
+      const reference = encodeMediaReference("instagram", "a", {
+        chatId: "43",
+        messageId: "9007199254740993001",
+        index: 0,
+        url,
+        mimeType: "image/jpeg",
+      });
+      assert.deepEqual((await driver.downloadMedia!(reference)).data, bytes);
+      assert.deepEqual(
+        urls,
+        path === "fresh"
+          ? [url]
+          : [url, "https://scontent.cdninstagram.com/photo.jpg"],
+      );
+    }
     await assert.rejects(
       driver.downloadMedia!(attachment.reference!.slice(0, -8)),
       { code: "INVALID_OPTIONS" },

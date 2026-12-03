@@ -372,10 +372,7 @@ class TelegramDriver implements ProviderDriver {
     };
   }
 
-  async sendMedia(
-    chatId: string,
-    media: MediaInput,
-  ): Promise<{ externalId: string }> {
+  async sendMedia(chatId: string, media: MediaInput) {
     validateMedia(media);
     if (!(await this.listChats()).some((chat) => chat.id === chatId))
       throw new AdapterError("INVALID_OPTIONS", "Чат Telegram не найден.");
@@ -391,12 +388,13 @@ class TelegramDriver implements ProviderDriver {
         parseMode: false,
         supportsStreaming:
           media.kind === "video" && media.mimeType === "video/mp4",
-        voiceNote: false,
-        forceDocument: media.kind === "audio",
+        voiceNote: !!media.voice,
+        forceDocument: media.kind === "audio" || media.kind === "file",
         ...(media.kind === "audio"
           ? {
               attributes: [
                 new Api.DocumentAttributeAudio({
+                  voice: media.voice || undefined,
                   duration: 0,
                   title: mediaFileName(media),
                 }),
@@ -407,7 +405,10 @@ class TelegramDriver implements ProviderDriver {
       this.queueSession();
       await this.writes;
       if (!message.id) throw new Error("SEND_NOT_CONFIRMED");
-      return { externalId: `${chatId}:${message.id}` };
+      return {
+        externalId: `${chatId}:${message.id}`,
+        attachments: telegramAttachments(message, this.options.accountId),
+      };
     } catch (error) {
       if (error instanceof AdapterError) throw error;
       throw new AdapterError(

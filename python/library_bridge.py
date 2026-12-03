@@ -167,7 +167,7 @@ class Bridge:
             return next((user.base_url for user in users if user.id == peer_id), None)
         if method == "sendMedia":
             media = params["media"]
-            models = {"photo": Photo, "video": Video, "audio": File}
+            models = {"photo": Photo, "video": Video, "audio": File, "file": File}
             if media.get("kind") not in models:
                 raise UnsupportedOperation("MAX media unavailable")
             data = decode_media(media)
@@ -178,7 +178,7 @@ class Bridge:
             if media["kind"] == "photo":
                 if mime not in {"image/jpeg", "image/jpg", "image/png", "image/gif", "image/webp", "image/bmp", "image/x-ms-bmp"}:
                     raise UnsupportedOperation("MAX media unavailable")
-            elif not mime.startswith(f"{media['kind']}/"):
+            elif media["kind"] != "file" and not mime.startswith(f"{media['kind']}/"):
                 raise UnsupportedOperation("MAX media unavailable")
             attachment = models[media["kind"]](raw=data, name=name)
             if media["kind"] == "photo":

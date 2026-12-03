@@ -48,7 +48,8 @@ class MediaTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_upload_bytes_and_caption_for_photo_video_audio(self):
         for kind, model, mime, name in (("photo", Photo, "image/jpeg", "photo.jpg"),
-                ("video", Video, "video/mp4", "clip.mp4"), ("audio", File, "audio/mpeg", "song.mp3")):
+                ("video", Video, "video/mp4", "clip.mp4"), ("audio", File, "audio/mpeg", "song.mp3"),
+                ("file", File, "application/pdf", "report.pdf")):
             with self.subTest(kind=kind):
                 bridge = self.bridge()
                 result = await bridge.command("sendMedia", {"chatId": "-42", "media": {

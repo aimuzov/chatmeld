@@ -201,7 +201,7 @@ The `connections` map lives in process memory. Restarting loses instances and pe
 | `respondToChallenge({ challengeId, value })` | `void`; submits a response to a currently pending challenge on this instance; can throw synchronously.                                                                   |
 | `listChats()`                                | `Promise<Chat[]>`; each chat has string `id` and `title`. Requires connection.                                                                                           |
 | `getAvatar({ type, id })`                    | `Promise<Avatar \| undefined>`; chat or user photo as bytes and MIME type.                                                                                               |
-| `sendMedia(chatId, media)`                   | `Promise<{ externalId: string }>`; photo, video or audio, up to 20 MiB.                                                                                                  |
+| `sendMedia(chatId, media)`                   | `Promise<{ externalId: string }>`; photo, video, audio or document, up to 20 MiB.                                                                                        |
 | `downloadMedia(reference)`                   | `Promise<MediaFile>`; server-side attachment reference, up to 20 MiB.                                                                                                    |
 | `listMessages?(chatId, { limit? }?)`         | `Promise<Message[]>`; recent Telegram/VK/Instagram messages, newest first. Default limit 100; valid integers 1..100. Returns `[]` for WhatsApp/MAX. Requires connection. |
 | `sendMessage(chatId, text)`                  | `Promise<{ externalId: string }>`; sends non-empty text to a string chat ID. Requires connection.                                                                        |
@@ -315,9 +315,9 @@ export async function avatarResponse(
 }
 ```
 
-## Photos, video and audio
+## Media and documents
 
-`sendMedia(chatId, { kind, data, mimeType, fileName?, caption? })` sends one file and returns `{ externalId }`. `kind` is `"photo"`, `"video"` or `"audio"`; `data` is `Uint8Array`. Uploads and downloads are limited to 20 MiB per file. Chatmeld does not convert codecs or store files.
+`sendMedia(chatId, { kind, data, mimeType, fileName?, caption? })` sends one file and returns `{ externalId }`. `kind` is `"photo"`, `"video"`, `"audio"` or `"file"`; `data` is `Uint8Array`. Uploads and downloads are limited to 20 MiB per file. Chatmeld does not convert codecs or store files.
 
 Incoming attachments and recent history include a `reference` for downloadable media, plus available `mimeType`, `fileName` and `size`. Pass that reference to `downloadMedia(reference)` to receive `{ data, mimeType, fileName? }`. The example assumes `adapter`, `selectedChatId` and `message` come from your application.
 
@@ -340,13 +340,13 @@ for (const attachment of message.attachments) {
 
 Keep references on the backend with your messages and verify ownership before downloading. WhatsApp references contain the original encrypted-media metadata needed for decryption; do not expose them in logs or public API responses. Your project saves downloaded files. There is no hidden message database in the library.
 
-| Provider  | Sending and download limits                                                                                                      |
-| --------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| Telegram  | Photo, video and audio files; captions supported. Streaming video depends on its format.                                         |
-| MAX       | Photo and video; ordinary audio is sent as a file. Download requires a URL available from the provider.                          |
-| WhatsApp  | Photo, video and audio through SDK encryption/decryption. Audio captions are unsupported.                                        |
-| VK        | Photo, video and audio sent as a document; captions supported. External video players without a direct file URL are unsupported. |
-| Instagram | JPEG/PNG/WebP photos, MP4 video and AAC in M4A/MP4 audio. No media captions. Shared posts and links are not downloadable files.  |
+| Provider  | Sending and download limits                                                                                                                           |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Telegram  | Photos, videos, audio and documents support captions. Streaming video depends on its format.                                                          |
+| MAX       | Photos, videos and documents. Audio is sent as a file. Download requires a URL available from the provider.                                           |
+| WhatsApp  | Photos, videos, audio and documents through SDK encryption/decryption. Audio captions are unsupported.                                                |
+| VK        | Photos, videos, voice messages and documents. Ordinary audio is sent as a document. External video players without a direct file URL are unsupported. |
+| Instagram | JPEG/PNG/WebP photos, MP4 video and AAC in M4A/MP4 audio. No media captions. Shared posts and links are not downloadable files.                       |
 
 Unsupported operations return `UNSUPPORTED_OPERATION` without retrying the send or closing the connection. Network failures are uncertain: the application decides whether to retry. Temporary Instagram upload files are removed after the operation.
 
