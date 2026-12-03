@@ -51,10 +51,15 @@ export function decodeMediaReference(
 }
 
 export function validateMedia(input: MediaInput): void {
-  const prefixes = { photo: "image/", video: "video/", audio: "audio/" };
+  const prefixes = {
+    photo: "image/",
+    video: "video/",
+    audio: "audio/",
+    file: "",
+  };
   if (
     !input ||
-    !["photo", "video", "audio"].includes(input.kind) ||
+    !["photo", "video", "audio", "file"].includes(input.kind) ||
     !(input.data instanceof Uint8Array) ||
     !input.data.length ||
     input.data.length > MAX_MEDIA_BYTES ||
@@ -62,7 +67,8 @@ export function validateMedia(input: MediaInput): void {
     input.mimeType.length > 100 ||
     /[\r\n]/.test(input.mimeType) ||
     !input.mimeType.startsWith(prefixes[input.kind]) ||
-    input.mimeType === "image/svg+xml" ||
+    !/^[-+.\w]+\/[-+.\w]+$/.test(input.mimeType.split(";")[0]!) ||
+    (input.kind !== "file" && input.mimeType === "image/svg+xml") ||
     (input.fileName !== undefined &&
       (typeof input.fileName !== "string" ||
         input.fileName.length > 255 ||
@@ -86,6 +92,7 @@ export function mediaFileName(media: MediaInput): string {
     "audio/mp4": "m4a",
     "audio/wav": "wav",
   };
+  if (media.kind === "file") return "attachment";
   return `media.${extensions[media.mimeType.split(";")[0]!] ?? (media.kind === "photo" ? "jpg" : media.kind === "video" ? "mp4" : "ogg")}`;
 }
 

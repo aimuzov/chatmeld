@@ -44,6 +44,12 @@ const inputs: MediaInput[] = [
     caption: "Caption",
   },
   { kind: "audio", data: bytes, mimeType: "audio/mpeg", fileName: "audio.mp3" },
+  {
+    kind: "file",
+    data: bytes,
+    mimeType: "application/pdf",
+    fileName: "report.pdf",
+  },
 ];
 function context(): DriverContext {
   const data = new Map<string, Uint8Array>();
@@ -130,7 +136,7 @@ test("Telegram sends all media kinds and downloads references resolved from orig
       assert.equal(options.parseMode, false);
       assert.deepEqual(options.file.buffer, Buffer.from(bytes));
       sends.push(options);
-      return { id: 8 };
+      return Object.assign(tgPhoto(), { id: 8 });
     },
   );
   let message = tgPhoto();
@@ -157,11 +163,12 @@ test("Telegram sends all media kinds and downloads references resolved from orig
   });
   await driver.connect(c);
   try {
-    for (const input of inputs)
-      assert.deepEqual(await driver.sendMedia!("42", input), {
-        externalId: "42:8",
-      });
-    assert.equal(sends.length, 3);
+    for (const input of inputs) {
+      const sent = await driver.sendMedia!("42", input);
+      assert.equal(sent.externalId, "42:8");
+      assert.ok(sent.attachments?.[0]?.reference);
+    }
+    assert.equal(sends.length, 4);
     for (const [mime, kind] of [
       ["image/jpeg", "photo"],
       ["video/mp4", "video"],
@@ -189,7 +196,7 @@ test("Telegram sends all media kinds and downloads references resolved from orig
         data: new Uint8Array(MAX_MEDIA_BYTES + 1),
       }),
     );
-    assert.equal(sends.length, 3);
+    assert.equal(sends.length, 4);
     tgError = true;
     await assert.rejects(
       driver.sendMedia!("42", inputs[0]!),
@@ -310,11 +317,12 @@ test("VK uploads all media kinds and resolves photo/audio/video from message ref
   const driver = createVkDriver({ accountId: "a" });
   await driver.connect(c);
   try {
-    for (const input of inputs)
-      assert.deepEqual(await driver.sendMedia!("42", input), {
-        externalId: "42:8",
-      });
-    assert.deepEqual(uploaded, ["photo", "video", "doc"]);
+    for (const input of inputs) {
+      const sent = await driver.sendMedia!("42", input);
+      assert.equal(sent.externalId, "42:8");
+      assert.ok(sent.attachments?.[0]?.reference);
+    }
+    assert.deepEqual(uploaded, ["photo", "video", "doc", "doc"]);
     for (const [kind, body] of [
       [
         "photo",
@@ -325,6 +333,14 @@ test("VK uploads all media kinds and resolves photo/audio/video from message ref
         },
       ],
       ["audio", { url: "https://sun.userapi.com/audio.mp3" }],
+      [
+        "doc",
+        {
+          ext: "pdf",
+          title: "report.pdf",
+          url: "https://sun.userapi.com/report.pdf",
+        },
+      ],
       ["video", { id: 1, owner_id: 2 }],
     ] as const) {
       raw = { type: kind, [kind]: body };
@@ -419,10 +435,12 @@ test("WhatsApp preserves protobuf media keys and large lengths, sends buffers an
       assert.deepEqual(await runtime.sendMedia("42@s.whatsapp.net", input), {
         externalId: "42@s.whatsapp.net:sent",
       });
-    assert.equal(sends.length, 3);
+    assert.equal(sends.length, 4);
     assert.ok(sends[0]!.image);
     assert.ok(sends[1]!.video);
     assert.ok(sends[2]!.audio);
+    assert.ok(sends[3]!.document);
+    assert.equal(sends[3]!.fileName, "report.pdf");
     await assert.rejects(
       runtime.sendMedia("42@s.whatsapp.net", {
         ...inputs[2]!,
@@ -430,7 +448,7 @@ test("WhatsApp preserves protobuf media keys and large lengths, sends buffers an
       }),
       (e: { code: string }) => e.code === "UNSUPPORTED_OPERATION",
     );
-    assert.equal(sends.length, 3);
+    assert.equal(sends.length, 4);
     const raw = proto.WebMessageInfo.fromObject({
       key: { remoteJid: "42@s.whatsapp.net", id: "raw" },
       messageTimestamp: 1700000000,

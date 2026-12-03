@@ -120,7 +120,7 @@ def media_details(message):
     if video_url:
         return {'kind': 'video', 'url': str(video_url), 'mimeType': 'video/mp4'}
     image_url = field(media, 'thumbnail_url') or best_version(field(field(media, 'image_versions2'), 'candidates'))
-    if image_url and field(media, 'media_type') == 1:
+    if image_url and str(field(media, 'media_type')) == '1':
         suffix = Path(urlsplit(str(image_url)).path).suffix.lower()
         mime = {'.png': 'image/png', '.webp': 'image/webp'}.get(suffix, 'image/jpeg')
         return {'kind': 'photo', 'url': str(image_url), 'mimeType': mime}
@@ -137,6 +137,7 @@ def attachments(message, chat_id):
     try:
         details = media_details(message)
         result.update({key: details[key] for key in ('kind', 'mimeType')})
+        result['referencePayload'].update({'url': details['url'], 'mimeType': details['mimeType']})
     except BridgeError:
         pass
     return [result]
@@ -236,6 +237,8 @@ class InstagramRuntime:
         endpoint = f"direct_v2/threads/{int(payload['chatId'])}/"
         params = {'visual_message_return_type': 'unseen', 'direction': 'older',
                   'seq_id': '40065', 'limit': '20'}
+        if payload.get('cursor'):
+            params['cursor'] = payload['cursor']
         cursors = set()
         deadline = time.monotonic() + 70
         for _ in range(100):
@@ -418,6 +421,10 @@ class InstagramRuntime:
             result = {'messages': [normalize_message(m, chat_id, self.account_id, self.self_id, users)
                                    for m in thread.messages],
                       'nextCursor': raw.get('oldest_cursor') or None}
+            if query.get('cursor'):
+                for message in result['messages']:
+                    for attachment in message['attachments']:
+                        attachment['referencePayload']['cursor'] = query['cursor']
         elif method == 'history':
             limit = max(1, min(100, int(params.get('limit', 50))))
             chat_id = str(params['chatId'])

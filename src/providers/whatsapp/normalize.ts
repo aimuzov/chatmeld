@@ -51,7 +51,8 @@ export function normalizeMessage(
     content.imageMessage ??
     content.videoMessage ??
     content.audioMessage ??
-    content.documentMessage;
+    content.documentMessage ??
+    content.stickerMessage;
   const mimeType = rawMedia?.mimetype ?? undefined;
   const fileName = content.documentMessage?.fileName ?? undefined;
   const rawSize = rawMedia?.fileLength;

@@ -22,7 +22,7 @@ export interface MediaFile {
 }
 
 export interface MediaInput extends MediaFile {
-  kind: "photo" | "video" | "audio";
+  kind: "photo" | "video" | "audio" | "file";
   caption?: string;
   voice?: boolean;
 }

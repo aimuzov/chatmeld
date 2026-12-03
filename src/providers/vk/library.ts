@@ -509,18 +509,18 @@ class VkDriver implements ProviderDriver {
         throw new Error("SEND_NOT_CONFIRMED");
       return {
         externalId: `${chatId}:${result.conversation_message_id}`,
-        ...(this.communityId && {
-          attachments: [
-            {
-              kind: media.kind,
-              reference: encodeMediaReference("vk", this.accountId, {
-                chatId,
-                conversationMessageId: result.conversation_message_id,
-                index: 0,
-              }),
-            },
-          ],
-        }),
+        attachments: [
+          {
+            kind: media.kind,
+            mimeType: media.mimeType,
+            fileName: mediaFileName(media),
+            reference: encodeMediaReference("vk", this.accountId, {
+              chatId,
+              conversationMessageId: result.conversation_message_id,
+              index: 0,
+            }),
+          },
+        ],
       };
     } catch (error) {
       throw vkError(error, this.communityId);
@@ -596,13 +596,8 @@ class VkDriver implements ProviderDriver {
             "Медиа VK превышает допустимый размер.",
           );
         url = doc?.url;
-        mimeType = vkDocumentMime(doc?.ext);
+        mimeType = vkDocumentMime(doc?.ext) ?? "application/octet-stream";
         fileName = doc?.title;
-        if (!mimeType)
-          throw new AdapterError(
-            "UNSUPPORTED_OPERATION",
-            "Документ VK не является поддерживаемым медиафайлом.",
-          );
       } else if (attachment.type === "video") {
         const video = attachment.video;
         if (!video)

@@ -322,12 +322,9 @@ class MaxDriver implements ProviderDriver {
     return this.request("send", { chatId, text });
   }
 
-  sendMedia(
-    chatId: string,
-    media: MediaInput,
-  ): Promise<{ externalId: string }> {
+  async sendMedia(chatId: string, media: MediaInput) {
     validateMedia(media);
-    return this.request(
+    const result = await this.request<{ externalId: string }>(
       "sendMedia",
       {
         chatId,
@@ -339,6 +336,22 @@ class MaxDriver implements ProviderDriver {
       },
       120_000,
     );
+    const messageId = result.externalId.slice(chatId.length + 1);
+    return {
+      ...result,
+      attachments: [
+        {
+          kind: media.kind,
+          mimeType: media.mimeType,
+          fileName: mediaFileName(media),
+          reference: encodeMediaReference("max", this.options.accountId, {
+            chatId,
+            messageId,
+            index: 0,
+          }),
+        },
+      ],
+    };
   }
 
   async downloadMedia(reference: string): Promise<MediaFile> {

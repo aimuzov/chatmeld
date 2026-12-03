@@ -415,10 +415,7 @@ export class WhatsAppLibraryRuntime {
     }
   }
 
-  async sendMedia(
-    chatId: string,
-    media: MediaInput,
-  ): Promise<{ externalId: string }> {
+  async sendMedia(chatId: string, media: MediaInput) {
     validateMedia(media);
     this.requireConnection();
     if (!isChatId(chatId))
@@ -438,18 +435,33 @@ export class WhatsAppLibraryRuntime {
           ? { image: data, mimetype: media.mimeType, caption: media.caption }
           : media.kind === "video"
             ? { video: data, mimetype: media.mimeType, caption: media.caption }
-            : {
-                audio: data,
-                mimetype: media.mimeType,
-                ptt: false,
-                fileName: mediaFileName(media),
-              };
+            : media.kind === "file"
+              ? {
+                  document: data,
+                  mimetype: media.mimeType,
+                  fileName: mediaFileName(media),
+                  caption: media.caption,
+                }
+              : {
+                  audio: data,
+                  mimetype: media.mimeType,
+                  ptt: !!media.voice,
+                  fileName: mediaFileName(media),
+                };
       const result = await this.socket!.sendMessage(chatId, content);
       await this.credentials;
       await this.auth!.flush();
       this.requireConnection();
       if (!result?.key.id) throw new Error("SEND_NOT_CONFIRMED");
-      return { externalId: `${chatId}:${result.key.id}` };
+      const attachments = normalizeMessage(
+        result,
+        this.accountId,
+        true,
+      )?.attachments;
+      return {
+        externalId: `${chatId}:${result.key.id}`,
+        ...(attachments?.length && { attachments }),
+      };
     } catch (error) {
       await this.credentials;
       await this.auth!.flush();
@@ -492,7 +504,8 @@ export class WhatsAppLibraryRuntime {
       content?.imageMessage ??
       content?.videoMessage ??
       content?.audioMessage ??
-      content?.documentMessage;
+      content?.documentMessage ??
+      content?.stickerMessage;
     if (!media)
       throw new AdapterError(
         "UNSUPPORTED_OPERATION",
@@ -521,7 +534,8 @@ export class WhatsAppLibraryRuntime {
               content?.imageMessage ??
               content?.videoMessage ??
               content?.audioMessage ??
-              content?.documentMessage;
+              content?.documentMessage ??
+              content?.stickerMessage;
             if (!media) throw new Error("INVALID_MEDIA");
             this.validateMediaLocation(media);
             return updated;
