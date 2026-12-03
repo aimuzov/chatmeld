@@ -48,6 +48,22 @@ class SessionRequired:
         raise AuthorizationRequired("MAX authorization required")
 
 
+class DiagnosticWebClient(WebClient):
+    websocket = None
+
+    def _build_connection(self):
+        connection = super()._build_connection()
+        open_connection = connection.open
+
+        async def open_and_capture():
+            await open_connection()
+            # pymax clears transport.ws when setup or an established connection fails.
+            self.websocket = connection.transport.ws
+
+        connection.open = open_and_capture
+        return connection
+
+
 class Bridge:
     def __init__(self, rpc, output):
         self.store = RpcStore(rpc)
@@ -58,7 +74,6 @@ class Bridge:
         self.closing = False
         self.listening = False
         self.monitor = None
-        self.websocket = None
 
     async def show_qr(self, qr_url):
         self.emit({"event": "qr", "url": qr_url})
@@ -79,7 +94,7 @@ class Bridge:
         self.account_id = params["accountId"]
         if not allow_auth and await self.store.load_session() is None:
             raise AuthorizationRequired("MAX authorization required")
-        self.client = WebClient(
+        self.client = DiagnosticWebClient(
             auth_flow=QrAuthFlow(self, password_provider=self) if allow_auth else SessionRequired(),
             extra_config=ExtraConfig(
                 store=self.store, persist_session=True,
@@ -117,13 +132,11 @@ class Bridge:
         await self.client.connect()
         if self.client.me is None:
             raise RuntimeError("MAX profile unavailable")
-        # pymax clears transport.ws on close; keep the socket to read its final code.
-        self.websocket = self.client._connection.transport.ws
         self.monitor = asyncio.create_task(self.watch_connection())
 
     def connection_lost(self, code=None):
-        if code is None and self.websocket is not None:
-            code = self.websocket.close_code
+        if code is None and self.client.websocket is not None:
+            code = self.client.websocket.close_code
         event = {"event": "fatal", "reason": "connection_lost"}
         if isinstance(code, int) and 1000 <= code <= 4999:
             event["status"] = code
