@@ -48,6 +48,22 @@ class SessionRequired:
         raise AuthorizationRequired("MAX authorization required")
 
 
+class DiagnosticWebClient(WebClient):
+    websocket = None
+
+    def _build_connection(self):
+        connection = super()._build_connection()
+        open_connection = connection.open
+
+        async def open_and_capture():
+            await open_connection()
+            # pymax clears transport.ws when setup or an established connection fails.
+            self.websocket = connection.transport.ws
+
+        connection.open = open_and_capture
+        return connection
+
+
 class Bridge:
     def __init__(self, rpc, output):
         self.store = RpcStore(rpc)
@@ -78,7 +94,7 @@ class Bridge:
         self.account_id = params["accountId"]
         if not allow_auth and await self.store.load_session() is None:
             raise AuthorizationRequired("MAX authorization required")
-        self.client = WebClient(
+        self.client = DiagnosticWebClient(
             auth_flow=QrAuthFlow(self, password_provider=self) if allow_auth else SessionRequired(),
             extra_config=ExtraConfig(
                 store=self.store, persist_session=True,
@@ -96,7 +112,7 @@ class Bridge:
                 if result is not None:
                     self.emit({"event": "message", "message": result})
             except Exception:
-                self.emit({"event": "fatal"})
+                self.emit({"event": "fatal", "reason": "message_processing"})
 
         @self.client.on_message_read()
         async def read(event, client):
@@ -108,9 +124,9 @@ class Bridge:
                 self.emit({"event": "receipt", "receipt": receipt})
 
         @self.client.on_disconnect()
-        async def disconnected(*args, **kwargs):
+        async def disconnected(exception, reconnect, delay):
             if not self.closing:
-                self.emit({"event": "fatal"})
+                self.connection_lost(getattr(getattr(exception, "rcvd", None), "code", None))
 
         self.listening = True
         await self.client.connect()
@@ -118,11 +134,19 @@ class Bridge:
             raise RuntimeError("MAX profile unavailable")
         self.monitor = asyncio.create_task(self.watch_connection())
 
+    def connection_lost(self, code=None):
+        if code is None and self.client.websocket is not None:
+            code = self.client.websocket.close_code
+        event = {"event": "fatal", "reason": "connection_lost"}
+        if isinstance(code, int) and 1000 <= code <= 4999:
+            event["status"] = code
+        self.emit(event)
+
     async def watch_connection(self):
         while not self.closing:
             await asyncio.sleep(1)
             if not self.client.is_connected:
-                self.emit({"event": "fatal"})
+                self.connection_lost()
                 return
 
     async def command(self, method, params):
@@ -306,5 +330,5 @@ if __name__ == "__main__":
     except (KeyboardInterrupt, asyncio.CancelledError):
         pass
     except Exception:
-        emit({"event": "fatal"})
+        emit({"event": "fatal", "reason": "worker_failure"})
         sys.exit(1)

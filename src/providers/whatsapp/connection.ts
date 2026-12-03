@@ -1,5 +1,5 @@
 import { Agent } from "node:https";
-import { Browsers } from "@whiskeysockets/baileys";
+import { Browsers, type WAVersion } from "@whiskeysockets/baileys";
 import { AdapterError } from "../../library/errors.js";
 
 export function connectionOptions() {
@@ -12,6 +12,8 @@ export function connectionOptions() {
     );
   return {
     agent: proxy ? new Agent({ proxyEnv: process.env }) : undefined,
+    // The revision bundled with Baileys is rejected with status 405.
+    version: [2, 3000, 1057137051] satisfies WAVersion,
     browser: Browsers.ubuntu("Chrome"),
     syncFullHistory: true,
     markOnlineOnConnect: false,
