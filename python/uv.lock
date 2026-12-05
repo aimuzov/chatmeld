@@ -446,7 +446,7 @@ instagram = [
 
 [package.metadata]
 requires-dist = [
-    { name = "instagrapi", marker = "extra == 'instagram'", specifier = "==3.2.22" },
+    { name = "instagrapi", marker = "extra == 'instagram'", specifier = "==3.2.26" },
     { name = "maxapi-python", specifier = "==2.5.0" },
 ]
 provides-extras = ["instagram"]
@@ -602,7 +602,7 @@ wheels = [
 
 [[package]]
 name = "instagrapi"
-version = "3.2.22"
+version = "3.2.26"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "curl-cffi" },
@@ -613,9 +613,9 @@ dependencies = [
     { name = "pysocks" },
     { name = "requests" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/4c/59/1f4c5b6f062efcbc3db1c1c1120414ae601fc667307f0ff6404f258c6946/instagrapi-3.2.22.tar.gz", hash = "sha256:a77f215edc7c51fd26012130e2c7c13e5ba256586ee9c589f62e9ecaf9b98bbb", size = 264020, upload-time = "2026-11-26T08:56:52.878Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/8f/95/9fe0f70c6958ac4396315a571902ece51aa0f0f674f7b638c98a198cddeb/instagrapi-3.2.26.tar.gz", hash = "sha256:912abebebd4d006386dc68482abfe24f05354f3807107bc12fe3931d5dfe1825", size = 266667, upload-time = "2026-12-04T22:33:09.846Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/b8/c8/3d2a4040055d435d288f73d42840ae68945cf2817e32d673439533933a83/instagrapi-3.2.22-py3-none-any.whl", hash = "sha256:5fc3f70efd3780be4ab1e5b46e7f049ff27febd547de2ed1a556aa8ae52514c5", size = 285563, upload-time = "2026-11-26T08:56:51.328Z" },
+    { url = "https://files.pythonhosted.org/packages/cc/f7/f945309338a03ea2562623a213ae1b90a4495f52515056f6f24899f0ad14/instagrapi-3.2.26-py3-none-any.whl", hash = "sha256:231e735a257dcd321b6f7734e0c87bbd1c1773c55900e50a4c46305f49583cb4", size = 288613, upload-time = "2026-12-04T22:33:07.846Z" },
 ]
 
 [[package]]
